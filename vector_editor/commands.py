@@ -11,19 +11,26 @@ from __future__ import annotations
 from typing import Callable
 
 from vector_editor.colors import bold, cyan, dim, green, red, yellow
-from vector_editor.shapes import SHAPE_REGISTRY, Circle, Point, Segment, Shape, Square
+from vector_editor.persistence import load as persistence_load
+from vector_editor.persistence import save as persistence_save
+from vector_editor.shapes import (
+    SHAPE_REGISTRY, Circle, Oval, Point, Rectangle, Segment, Shape, Square,
+)
 from vector_editor.store import ShapeEntry, ShapeStore
 
+_DEFAULT_FILE = "shapes.json"
 
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
 
 _SHAPE_USAGE: dict[str, str] = {
-    "point":   "add point   <x> <y>",
-    "segment": "add segment <x1> <y1> <x2> <y2>",
-    "circle":  "add circle  <cx> <cy> <radius>",
-    "square":  "add square  <x> <y> <side>",
+    "point":     "add point     <x> <y>",
+    "segment":   "add segment   <x1> <y1> <x2> <y2>",
+    "circle":    "add circle    <cx> <cy> <radius>",
+    "square":    "add square    <x> <y> <side>",
+    "rectangle": "add rectangle <x> <y> <width> <height>",
+    "oval":      "add oval      <cx> <cy> <rx> <ry>",
 }
 
 
@@ -45,7 +52,7 @@ def _fmt_float(value: float) -> str:
 def _entry_line(entry: ShapeEntry) -> str:
     """Format one ShapeEntry as a single display line."""
     id_str = cyan(f"[{entry.id}]")
-    type_str = yellow(f"{entry.shape_type:<10}")
+    type_str = yellow(f"{entry.shape_type:<12}")
     params = entry.shape.describe()
 
     extras: list[str] = []
@@ -100,12 +107,26 @@ def cmd_add(args: list[str], store: ShapeStore) -> None:
                 return
             shape = Circle(*vals)
 
-        else:  # kind == "square", guarded by SHAPE_REGISTRY check above
+        elif kind == "square":
             vals = _parse_floats(params, 3)
             if vals is None:
                 print(f"Usage: {_SHAPE_USAGE['square']}")
                 return
             shape = Square(*vals)
+
+        elif kind == "rectangle":
+            vals = _parse_floats(params, 4)
+            if vals is None:
+                print(f"Usage: {_SHAPE_USAGE['rectangle']}")
+                return
+            shape = Rectangle(*vals)
+
+        else:  # kind == "oval", guarded by SHAPE_REGISTRY check above
+            vals = _parse_floats(params, 4)
+            if vals is None:
+                print(f"Usage: {_SHAPE_USAGE['oval']}")
+                return
+            shape = Oval(*vals)
 
     except ValueError as exc:
         print(red(f"Error: {exc}"))
@@ -174,23 +195,50 @@ def cmd_clear(args: list[str], store: ShapeStore) -> None:
         print(green(f"Cleared {count} shape(s)."))
 
 
+def cmd_save(args: list[str], store: ShapeStore) -> None:
+    """Save all shapes to a JSON file (default: shapes.json)."""
+    filepath = args[0] if args else _DEFAULT_FILE
+    try:
+        count = persistence_save(store, filepath)
+        print(green(f"Saved {count} shape(s) to '{filepath}'."))
+    except OSError as exc:
+        print(red(f"Save failed: {exc}"))
+
+
+def cmd_load(args: list[str], store: ShapeStore) -> None:
+    """Load shapes from a JSON file and add them to the current session."""
+    filepath = args[0] if args else _DEFAULT_FILE
+    try:
+        count, warnings = persistence_load(store, filepath)
+        print(green(f"Loaded {count} shape(s) from '{filepath}'."))
+        for w in warnings:
+            print(yellow(f"  Warning: {w}"))
+    except (OSError, ValueError) as exc:
+        print(red(f"Load failed: {exc}"))
+
+
 def cmd_help(args: list[str], store: ShapeStore) -> None:
     """Print the list of available commands with their usage."""
     lines = [
         bold("Vector Editor -- available commands:"),
         "",
-        f"  {cyan('add')} point   <x> <y>",
-        f"  {cyan('add')} segment <x1> <y1> <x2> <y2>",
-        f"  {cyan('add')} circle  <cx> <cy> <radius>",
-        f"  {cyan('add')} square  <x> <y> <side>",
+        f"  {cyan('add')} point     <x> <y>",
+        f"  {cyan('add')} segment   <x1> <y1> <x2> <y2>",
+        f"  {cyan('add')} circle    <cx> <cy> <radius>",
+        f"  {cyan('add')} square    <x> <y> <side>",
+        f"  {cyan('add')} rectangle <x> <y> <width> <height>",
+        f"  {cyan('add')} oval      <cx> <cy> <rx> <ry>",
         "",
-        f"  {cyan('list')}            - show all shapes",
-        f"  {cyan('info')} <id>       - show shape details",
-        f"  {cyan('delete')} <id>     - remove a shape by ID",
-        f"  {cyan('clear')}           - remove all shapes",
+        f"  {cyan('list')}               - show all shapes",
+        f"  {cyan('info')} <id>          - show shape details",
+        f"  {cyan('delete')} <id>        - remove a shape by ID",
+        f"  {cyan('clear')}              - remove all shapes",
         "",
-        f"  {cyan('help')}            - show this message",
-        f"  {cyan('exit')}            - quit the editor",
+        f"  {cyan('save')} [file]        - save shapes to JSON (default: shapes.json)",
+        f"  {cyan('load')} [file]        - load shapes from JSON (default: shapes.json)",
+        "",
+        f"  {cyan('help')}               - show this message",
+        f"  {cyan('exit')}               - quit the editor",
     ]
     print("\n".join(lines))
 
@@ -213,6 +261,8 @@ COMMANDS: dict[str, CommandHandler] = {
     "list":   cmd_list,
     "info":   cmd_info,
     "clear":  cmd_clear,
+    "save":   cmd_save,
+    "load":   cmd_load,
     "help":   cmd_help,
     "exit":   cmd_exit,
 }

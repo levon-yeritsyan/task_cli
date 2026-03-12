@@ -1,16 +1,18 @@
 # Vector Editor CLI
 
-A lightweight command-line vector editor that lets you create, inspect, and
-delete 2-D shapes in an interactive REPL session.
+A lightweight command-line vector editor for creating, inspecting, and
+managing 2-D shapes in an interactive REPL session with JSON persistence.
 
 ## Supported shapes
 
-| Shape   | Parameters              | Extra info                 |
-|---------|-------------------------|----------------------------|
-| point   | x y                     | –                          |
-| segment | x1 y1 x2 y2             | length shown as perimeter  |
-| circle  | cx cy radius            | area and circumference     |
-| square  | x y side                | area and perimeter         |
+| Shape     | Parameters              | Metrics                       |
+|-----------|-------------------------|-------------------------------|
+| point     | x y                     | -                             |
+| segment   | x1 y1 x2 y2             | length (as perimeter)         |
+| circle    | cx cy radius            | area, circumference           |
+| square    | x y side                | area, perimeter               |
+| rectangle | x y width height        | area, perimeter               |
+| oval      | cx cy rx ry             | area, perimeter (Ramanujan)   |
 
 ## Requirements
 
@@ -26,52 +28,47 @@ python main.py
 ## Commands
 
 ```
-add point   <x> <y>
-add segment <x1> <y1> <x2> <y2>
-add circle  <cx> <cy> <radius>
-add square  <x> <y> <side>
+add point     <x> <y>
+add segment   <x1> <y1> <x2> <y2>
+add circle    <cx> <cy> <radius>
+add square    <x> <y> <side>
+add rectangle <x> <y> <width> <height>
+add oval      <cx> <cy> <rx> <ry>
 
-list            – show all shapes with their IDs
-info <id>       – show detailed info for one shape
-delete <id>     – remove a shape by ID
-clear           – remove all shapes
+list               - show all shapes with their IDs
+info <id>          - show detailed info for one shape
+delete <id>        - remove a shape by ID
+clear              - remove all shapes
 
-help            – show this command list
-exit            – quit the editor
+save [file]        - save shapes to JSON  (default: shapes.json)
+load [file]        - load shapes from JSON (default: shapes.json)
+
+help               - show this command list
+exit               - quit the editor
 ```
 
 ## Example session
 
 ```
-> add point 1 2
-Created [1] point      x=1, y=2
+> add oval 0 0 5 3
+Created [1] oval         center=(0, 0), rx=5, ry=3  area=47.1239  perimeter=25.906
 
-> add circle 0 0 5
-Created [2] circle     center=(0, 0), r=5  area=78.5398  perimeter=31.4159
-
-> add segment 0 0 3 4
-Created [3] segment    (0, 0) → (3, 4)  perimeter=5
-
-> list
-Shapes (3):
-  [1] point      x=1, y=2
-  [2] circle     center=(0, 0), r=5  area=78.5398  perimeter=31.4159
-  [3] segment    (0, 0) → (3, 4)  perimeter=5
-
-> info 2
-Shape [2]
-  Type       : circle
-  Parameters : center=(0, 0), r=5
-  Area       : 78.5398
-  Perimeter  : 31.4159
-
-> delete 1
-Deleted shape [1].
+> add rectangle 1 1 8 4
+Created [2] rectangle    origin=(1, 1), 8x4  area=32  perimeter=24
 
 > list
 Shapes (2):
-  [2] circle     center=(0, 0), r=5  area=78.5398  perimeter=31.4159
-  [3] segment    (0, 0) → (3, 4)  perimeter=5
+  [1] oval         center=(0, 0), rx=5, ry=3  area=47.1239  perimeter=25.906
+  [2] rectangle    origin=(1, 1), 8x4  area=32  perimeter=24
+
+> save
+Saved 2 shape(s) to 'shapes.json'.
+
+> clear
+Cleared 2 shape(s).
+
+> load
+Loaded 2 shape(s) from 'shapes.json'.
 
 > exit
 Goodbye.
@@ -87,16 +84,30 @@ python -m pytest tests/ -v
 
 ```
 task_cli/
-├── main.py               # entry point
+├── main.py                  # entry point
 ├── vector_editor/
 │   ├── __init__.py
-│   ├── shapes.py         # shape dataclasses + abstract base
-│   ├── store.py          # in-memory shape registry
-│   ├── commands.py       # command handlers + dispatch table
-│   ├── cli.py            # REPL loop
-│   └── colors.py         # ANSI colour helpers
+│   ├── shapes.py            # shape dataclasses + abstract base
+│   ├── store.py             # in-memory shape registry
+│   ├── persistence.py       # JSON save / load
+│   ├── commands.py          # command handlers + dispatch table
+│   ├── cli.py               # REPL loop
+│   └── colors.py            # ANSI colour helpers
 └── tests/
     ├── test_shapes.py
     ├── test_store.py
-    └── test_commands.py
+    ├── test_commands.py
+    └── test_persistence.py
+```
+
+## JSON file format
+
+```json
+{
+  "version": 1,
+  "shapes": [
+    {"type": "oval",      "params": {"cx": 0, "cy": 0, "rx": 5, "ry": 3}},
+    {"type": "rectangle", "params": {"x": 1, "y": 1, "width": 8, "height": 4}}
+  ]
+}
 ```

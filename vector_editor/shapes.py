@@ -142,13 +142,75 @@ class Square(Shape):
         return 4 * self.side
 
 
+@dataclass(frozen=True)
+class Rectangle(Shape):
+    """An axis-aligned rectangle defined by its top-left corner, width, and height."""
+
+    x: float
+    y: float
+    width: float
+    height: float
+
+    def __post_init__(self) -> None:
+        if self.width <= 0 or self.height <= 0:
+            raise ValueError(
+                f"Width and height must be positive, got {self.width}x{self.height}."
+            )
+
+    @property
+    def shape_type(self) -> str:
+        return "rectangle"
+
+    def describe(self) -> str:
+        return f"origin=({self.x}, {self.y}), {self.width}x{self.height}"
+
+    def area(self) -> float:
+        return self.width * self.height
+
+    def perimeter(self) -> float:
+        return 2 * (self.width + self.height)
+
+
+@dataclass(frozen=True)
+class Oval(Shape):
+    """An ellipse defined by its centre and two semi-axes (rx along X, ry along Y)."""
+
+    cx: float
+    cy: float
+    rx: float
+    ry: float
+
+    def __post_init__(self) -> None:
+        if self.rx <= 0 or self.ry <= 0:
+            raise ValueError(
+                f"Semi-axes must be positive, got rx={self.rx}, ry={self.ry}."
+            )
+
+    @property
+    def shape_type(self) -> str:
+        return "oval"
+
+    def describe(self) -> str:
+        return f"center=({self.cx}, {self.cy}), rx={self.rx}, ry={self.ry}"
+
+    def area(self) -> float:
+        return math.pi * self.rx * self.ry
+
+    def perimeter(self) -> float:
+        # Ramanujan's second approximation (error < 0.02% for any eccentricity)
+        h = ((self.rx - self.ry) / (self.rx + self.ry)) ** 2
+        return math.pi * (self.rx + self.ry) * (1 + 3 * h / (10 + math.sqrt(4 - 3 * h)))
+
+
 # ---------------------------------------------------------------------------
 # Registry: shape_type -> constructor
 # ---------------------------------------------------------------------------
 
 SHAPE_REGISTRY: dict[str, type[Shape]] = {
-    "point":   Point,
-    "segment": Segment,
-    "circle":  Circle,
-    "square":  Square,
+    "point":     Point,
+    "segment":   Segment,
+    "circle":    Circle,
+    "square":    Square,
+    "rectangle": Rectangle,
+    "oval":      Oval,
 }
